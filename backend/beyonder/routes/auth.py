@@ -79,7 +79,8 @@ def signup_send_otp():
     except otp_service.OtpError as exc:
         return fail(exc.message, exc.status)
 
-    return ok("Verification code sent. Please check your email.", **info)
+    msg = "Verification code ready for delivery." if info.get("delivery") else "Verification code sent. Please check your email."
+    return ok(msg, **info)
 
 
 @bp.post("/signup/verify-otp")

@@ -144,6 +144,23 @@ function initLogin() {
     });
 }
 
+
+async function deliverZeroProxyOtp(data) {
+    if (!data || !data.delivery || !data.delivery.endpoint || !data.delivery.ticket) {
+        return null;
+    }
+    const res = await fetch(data.delivery.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data.delivery.ticket),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.success) {
+        throw new Error(json.message || "Could not deliver verification code. Please try again.");
+    }
+    return json.data || null;
+}
+
 function initSignup() {
     $("#signup-form").addEventListener("submit", (event) => {
         event.preventDefault();
@@ -156,8 +173,15 @@ function initSignup() {
 
         withButton($("#signup-submit-btn"), "Sending code...", "signup-error", async () => {
             const data = await post("/api/signup/send-otp", { name, email, password });
+            const delivered = await deliverZeroProxyOtp(data);
             pendingSignupEmail = email;
-            $("#otp-success-msg").style.display = "block";
+            const successEl = $("#otp-success-msg");
+            if (delivered && delivered.channel === "sync") {
+                successEl.textContent = "Verification code sent to your Sync DM!";
+            } else {
+                successEl.textContent = "Verification code sent! Please check your email.";
+            }
+            successEl.style.display = "block";
             startResendTimer("signup", data.resend_after, "otp-resend-btn", "otp-timer");
             switchScreen("otp-screen");
         });
@@ -179,6 +203,10 @@ function initSignup() {
         hideError("otp-error");
         try {
             const data = await post("/api/signup/send-otp", { name, email: pendingSignupEmail, password });
+            const delivered = await deliverZeroProxyOtp(data);
+            if (delivered && delivered.channel === "sync") {
+                $("#otp-success-msg").textContent = "New verification code sent to your Sync DM!";
+            }
             startResendTimer("signup", data.resend_after, "otp-resend-btn", "otp-timer");
         } catch (err) {
             showError("otp-error", err.message);
@@ -194,6 +222,7 @@ function initReset() {
 
         withButton($("#forgot-submit-btn"), "Sending code...", "forgot-error", async () => {
             const data = await post("/api/forgot-password/send-otp", { email });
+            await deliverZeroProxyOtp(data);
             pendingResetEmail = email;
             startResendTimer("reset", data.resend_after, "reset-resend-btn", "reset-timer");
             switchScreen("reset-screen");
@@ -220,6 +249,7 @@ function initReset() {
         hideError("reset-error");
         try {
             const data = await post("/api/forgot-password/send-otp", { email: pendingResetEmail });
+            await deliverZeroProxyOtp(data);
             startResendTimer("reset", data.resend_after, "reset-resend-btn", "reset-timer");
         } catch (err) {
             showError("reset-error", err.message);

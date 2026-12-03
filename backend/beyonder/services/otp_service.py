@@ -45,12 +45,16 @@ def issue(purpose, email, ip, payload=None):
     rate_limit.record(ip_bucket)
 
     try:
-        mailer.send_otp_email(email, code, purpose)
+        extra = mailer.send_otp_email(email, code, purpose) or {}
     except Exception:
         otp_codes.delete(key)
         raise OtpError("Could not send the verification email. Please try again.", 500)
 
-    return {"expires_in": s.OTP_EXPIRY_SECONDS, "resend_after": s.OTP_RESEND_COOLDOWN_SECONDS}
+    return {
+        "expires_in": s.OTP_EXPIRY_SECONDS,
+        "resend_after": s.OTP_RESEND_COOLDOWN_SECONDS,
+        **extra,
+    }
 
 
 def verify(purpose, email, code):
